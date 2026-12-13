@@ -2,31 +2,30 @@
 
 namespace SettingsManager\migrations;
 
-use database\creator\ColumnCreator as C;
-use database\creator\TableWizard;
+use dbms\DBMS;
+use dbms\facade\Field;
+use dbms\interfaces\ISourceManager;
 
 final class CreateSettingsChangeLog
 {
-    public static function up(int $packageId, ?TableWizard $wizard = null): void
+    public static function up(int $packageId, ?ISourceManager $schema = null): void
     {
-        $wizard ??= TableWizard::create($packageId);
-        if ($wizard->tableExists('settingsmanager_loger')) {
+        $schema ??= DBMS::configure()->open()->schema();
+        if ($schema->sourceExists('settingsmanager_loger')) {
             return;
         }
 
-        $created = $wizard
-            ->addColumn(C::INT('id')->primary()->autoIncrement())
-            ->addColumn(C::INT('account_id')->nullable()->index()->foreignKey('awt_admin', 'id', onDelete: 'SET NULL'))
-            ->addColumn(C::VARCHAR('account_name', '255'))
-            ->addColumn(C::INT('setting_id')->nullable()->index()->foreignKey('awt_setting', 'id', onDelete: 'SET NULL'))
-            ->addColumn(C::VARCHAR('setting_name', '255'))
-            ->addColumn(C::VARCHAR('category', '255'))
-            ->addColumn(C::INT('required_permission_level'))
-            ->addColumn(C::DATETIME('created_at')->index())
-            ->createTable('settingsmanager_loger');
-
-        if (!$created) {
-            throw new \RuntimeException('Could not create the settings change log table.');
-        }
+        $schema->define('settingsmanager_loger')->ownedBy($packageId)
+            ->field(Field::INT('id')->primary()->generated())
+            ->field(Field::INT('account_id')->nullable()->index())
+            ->field(Field::VARCHAR('account_name', 255))
+            ->field(Field::INT('setting_id')->nullable()->index())
+            ->field(Field::VARCHAR('setting_name', 255))
+            ->field(Field::VARCHAR('category', 255))
+            ->field(Field::INT('required_permission_level'))
+            ->field(Field::DATETIME('created_at')->index())
+            ->foreignKey('fk_settingsmanager_log_account', ['account_id'], 'awt_admin', ['id'], 'SET NULL')
+            ->foreignKey('fk_settingsmanager_log_setting', ['setting_id'], 'awt_setting', ['id'], 'SET NULL')
+            ->create();
     }
 }
